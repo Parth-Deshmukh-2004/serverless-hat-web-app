@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serverless Chat</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#0f172a; color:white; margin:0; display:flex; justify-content:center; }
+  .box { width:95%; max-width:650px; margin:25px 0; background:#1e293b; padding:20px; border-radius:14px; }
+  h1 { text-align:center; margin:0 0 5px; }
+  .sub { text-align:center; color:#94a3b8; font-size:14px; margin-bottom:15px; }
+  #status { text-align:center; font-weight:bold; margin:10px 0; color:#f87171; }
+  #messages { height:340px; overflow-y:auto; background:#020617; padding:12px; border-radius:10px; }
+  .msg { background:#334155; padding:9px 12px; border-radius:10px; margin:8px 0; width:fit-content; max-width:85%; word-wrap:break-word; }
+  .me { background:#2563eb; margin-left:auto; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  input { flex:1; padding:12px; border:none; border-radius:8px; font-size:16px; }
+  button { padding:12px 16px; border:none; border-radius:8px; background:#22c55e; color:white; font-weight:bold; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>☁️ Serverless Chat</h1>
+  <div class="sub">API Gateway WebSocket → Lambda → DynamoDB</div>
+  <div id="status">🔴 Disconnected</div>
+
+  <div class="row">
+    <input id="name" value="Parth" placeholder="Your name">
+    <button onclick="connect()">Connect</button>
+  </div>
+
+  <div id="messages" style="margin-top:12px"></div>
+
+  <div class="row">
+    <input id="text" placeholder="Type message and press Enter">
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+const endpoint = "wss://e37lpe9zfd.execute-api.eu-north-1.amazonaws.com/production/";
+let socket;
+
+function addMessage(text, mine = false) {
+  const div = document.createElement("div");
+  div.className = "msg" + (mine ? " me" : "");
+  div.textContent = text;
+  document.getElementById("messages").appendChild(div);
+  div.scrollIntoView();
+}
+
+function connect() {
+  socket = new WebSocket(endpoint);
+
+  socket.onopen = () => {
+    document.getElementById("status").textContent = "🟢 Connected";
+    document.getElementById("status").style.color = "#4ade80";
+    addMessage("Connected to AWS WebSocket");
+  };
+
+  socket.onmessage = (event) => addMessage(event.data);
+
+  socket.onclose = () => {
+    document.getElementById("status").textContent = "🔴 Disconnected";
+    document.getElementById("status").style.color = "#f87171";
+  };
+
+  socket.onerror = () => addMessage("Connection error. Check endpoint/API.");
+}
+
+function sendMessage() {
+  const name = document.getElementById("name").value.trim() || "Guest";
+  const input = document.getElementById("text");
+  const text = input.value.trim();
+
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    alert("First click Connect");
+    return;
+  }
+  if (!text) return;
+
+  const fullMessage = name + ": " + text;
+  socket.send(JSON.stringify({ action: "sendmessage", message: fullMessage }));
+  addMessage(fullMessage, true);
+  input.value = "";
+}
+
+document.getElementById("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") sendMessage();
+});
+</script>
+</body>
+</html>
